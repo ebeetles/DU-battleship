@@ -21,7 +21,11 @@ Controls: A/D traverse · W/S elevate · drag to aim · Space or click fire · L
 | File | What it holds |
 | --- | --- |
 | `index.html` | Page, import map, all HUD markup and CSS |
-| `src/main.js` | Renderer, lighting, haze, fleet setup, ship motion, sinking/breakup, artillery (ballistics, hits, misses, aim preview), camera (gun view ↔ overhead), input, HUD, loop |
+| `src/main.js` | Wiring: renderer, lighting, haze, water, post, camera (gun view ↔ overhead), HUD, still-mode test hooks, `step`/`draw` loop. Owns the shared `world` object (`scene`, `camera`, `fx`, `cam`, `ov`, `shake`…) |
+| `src/fleet.js` | Ships on the board: placement, motion, wave riding, red/white pegs, peg-drop anims, sinking/breakup, sailors, water uniforms for hulls and pegs. Board helpers (`cellOf`, `cellCentre`) |
+| `src/artillery.js` | Twin deck gun: ballistics, shells in flight, hit/miss detection (reports through `hooks.onHit/onMiss`), aim preview, gun recoil/flash |
+| `src/game.js` | Rules: shell racks, what a hit/miss/sink means, callouts. Demo-fleet dressing |
+| `src/input.js` | Keyboard and mouse |
 | `src/ships.js` | Procedural toy models: hulls, turrets, battleship/cruiser/destroyer/carrier, pegs, sailors in life rings, shells, player gun. Plastic material helper |
 | `src/water.js` | Ocean shader: waves, reflections, the printed board under the water, foam around hulls and pegs, wakes, haze. Board canvas texture |
 | `src/waves.js` | The wave model, in JS **and** GLSL. Floating objects use the JS copy; the shader uses the GLSL copy. Change both or neither |
@@ -55,6 +59,8 @@ URL parameters (all optional, usable in the browser too):
 | `cx`, `cz`, `yaw`, `pitch`, `eye`, `elev` | Camera / gun pose |
 | `exp`, `fog` | Exposure, haze density |
 
+For refactors, prove nothing changed: `--seed N` makes particles repeat exactly, `--out DIR` writes to `shots/DIR/`, and `tools/diff.py shots/A shots/B` compares two folders pixel by pixel.
+
 Rendering is software WebGL here, so it's slow (~3–6 s per frame) and frame rate means nothing. Check performance on the real booth laptop.
 
 ## Art rules (keep these unless the design changes)
@@ -83,7 +89,6 @@ Rendering is software WebGL here, so it's slow (~3–6 s per frame) and frame ra
 - Splash crowns are solid white lathe cups and read as plastic cups in a group (see `docs/reference/ref3_sink.jpg`). Replace with something more watery but still stylised.
 - Smoke puffs share the white water-particle material, so smoke looks like foam. Give smoke its own soft, slightly grey material.
 - Clouds are soft fbm blobs, so they look blurry next to the crisp toys. Chunkier, more defined toy-like clouds would fit better.
-- `main.js` is ~600 lines and owns too much. Split before it grows: `input.js`, `game.js` (round state), `artillery.js`, `fleet.js`.
 
 ## Backlog (in order)
 
