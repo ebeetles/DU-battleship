@@ -39,26 +39,43 @@ const MAX_SPEED = 0.2, MIN_TRAVEL = 1.5; // units/s, cells
 // leaves the board. Rules for the cells a ship sweeps from start to stop:
 //   - no two ships' swept cells touch, not even diagonally (keeps the board readable and
 //     makes it obvious which ship a shell hit);
-//   - every swept cell centre is within `reach` of the gun.
-// When a ship can't be fitted, later attempts ask for less travel, the last ones none at all.
+//   - every swept cell centre is within `reach` of the gun;
+//   - only rows A–H (`rows` = 8): rows I–J sit right in front of the gun, where a ship fills
+//     half the frame and hides the rest of the fleet.
+// Ships are placed biggest first. If one can't be fitted, the whole fleet starts over (greedy
+// placement can paint itself into a corner); each attempt also asks for a little less travel.
+// Only the last few restarts allow a ship to stand still; if even that fails, it throws.
 // Pure: no scene access, so it can be tested on its own.
-export function planFleet(rng, { duration, gunX, gunZ, reach = 36 }) {
+export function planFleet(rng, opts) {
+  const RESTARTS = 120;
+  for (let r = 0; r < RESTARTS; r++) {
+    const plans = tryFleet(rng, opts, r >= RESTARTS - 10);
+    if (plans) return plans;
+  }
+  throw new Error('fleet spawner: no room for the fleet');
+}
+
+function tryFleet(rng, { duration, gunX, gunZ, reach = 36, rows = 8 }, allowStill) {
   const blocked = Array.from({ length: 10 }, () => Array(10).fill(false));
   const okCell = ([i, j]) => !blocked[j][i] && Math.hypot((i + 0.5) * CELL - HALF - gunX, (j + 0.5) * CELL - HALF - gunZ) <= reach;
   const plans = [];
+  const TRIES = 150;
   for (const spec of FLEET) {
     const { n } = spec;
     let plan = null;
-    for (let attempt = 0; attempt < 600 && !plan; attempt++) {
-      const row = rng() < 0.5, lane = Math.floor(rng() * 10), dir = rng() < 0.5 ? 1 : -1;
-      const maxTravel = Math.min(10 - n, (MAX_SPEED * duration) / CELL) * Math.max(0, 1 - attempt / 400);
+    for (let attempt = 0; attempt < TRIES && !plan; attempt++) {
+      const row = rng() < 0.5, lane = Math.floor(rng() * (row ? rows : 10)), dir = rng() < 0.5 ? 1 : -1;
+      const span = row ? 10 : rows; // cells available along the lane
+      const shrink = allowStill ? 1 - attempt / TRIES : 1 - 0.6 * (attempt / TRIES);
+      const maxTravel = Math.max(0, Math.min(span - n, (MAX_SPEED * duration) / CELL) * shrink);
+      if (!allowStill && maxTravel < MIN_TRAVEL) continue;
       const travel = maxTravel <= MIN_TRAVEL ? maxTravel : MIN_TRAVEL + rng() * (maxTravel - MIN_TRAVEL);
       const swept = n + Math.ceil(travel - 1e-6);
-      const a = Math.floor(rng() * (10 - swept + 1));
+      const a = Math.floor(rng() * (span - swept + 1));
       const cells = Array.from({ length: swept }, (_, k) => (row ? [a + k, lane] : [lane, a + k]));
       if (cells.every(okCell)) plan = { spec, row, lane, dir, travelCells: travel, a, swept, cells };
     }
-    if (!plan) throw new Error(`fleet spawner: no room for the ${spec.name}`);
+    if (!plan) return null;
     for (const [i, j] of plan.cells) for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
       const ii = i + di, jj = j + dj;
       if (ii >= 0 && ii < 10 && jj >= 0 && jj < 10) blocked[jj][ii] = true;
