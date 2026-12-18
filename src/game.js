@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mulberry32 } from './fleet.js';
 
 // Game rules and the round: attract → briefing → play → over → debrief → attract.
 // Reads only the input contract (signals + load/fire/start events) and drives the HUD
@@ -88,10 +89,14 @@ export function makeGame(world, fleet, artillery, hud) {
     return Math.max(0, 1 - (w.t - WIPE_IN - WIPE_HOLD) / WIPE_OUT);
   }
 
-  // a fresh board for a new crew (the fleet spawner replaces spawnDemo here)
+  // fleet layouts: seed=N makes them repeatable (round k uses seed N+k); otherwise random
+  let roundNo = 0;
+  const layoutRng = () => (params.has('seed') ? mulberry32(num('seed', 1) + roundNo++) : Math.random);
+
+  // a fresh board for a new crew
   function freshRound() {
     world.fx.clear(); artillery.clear(); fleet.clear();
-    fleet.spawnDemo();
+    fleet.spawnRandom(layoutRng(), { duration: DUR.brief + DUR.play, gunX: world.cam.x, gunZ: world.cam.z });
     if (prehit >= 0) { const bs = fleet.byName('battleship'); for (let k = 0; k < Math.min(prehit, bs.holes.length); k++) fleet.placeRedPeg(bs, k, false); }
     artillery.resetPose();
     g.racks.fill(false); g.reserve = SHELLS_PER_ROUND;

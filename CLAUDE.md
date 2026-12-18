@@ -24,7 +24,7 @@ The page boots into attract mode. A round: attract → briefing (15 s) → play 
 | --- | --- |
 | `index.html` | Page, import map, all HUD markup and CSS |
 | `src/main.js` | Wiring: renderer, lighting, haze, water, post, camera (gun view ↔ overhead), still-mode test hooks, `step`/`draw` loop. Owns the shared `world` object (`scene`, `camera`, `fx`, `cam`, `ov`, `shake`…) |
-| `src/fleet.js` | Ships on the board: placement, motion, wave riding, red/white pegs, peg-drop anims, sinking/breakup, sailors, water uniforms for hulls and pegs. Board helpers (`cellOf`, `cellCentre`) |
+| `src/fleet.js` | Ships on the board: the demo fleet, the round spawner (`planFleet`: random lanes on rows/columns, no overlap or touching, all in reach; ships cruise their lane and stop), motion, wave riding, red/white pegs, peg-drop anims, sinking/breakup, sailors, water uniforms for hulls and pegs. Board helpers (`cellOf`, `cellCentre`) |
 | `src/artillery.js` | Twin deck gun: ballistics, shells in flight, hit/miss detection (reports through `hooks.onHit/onMiss`), aim preview, gun recoil/flash |
 | `src/game.js` | Rules and the round state machine (attract/briefing/play/over/debrief/sandbox), shell racks + reserve, stats, rank, screen wipe, `view()` for the HUD. All timing on simulation time |
 | `src/hud.js` | DOM HUD driven by `game.view()`: gun readouts, timer, fleet tracker, briefing cards, mission report, wipe. In still mode it freezes CSS animations at the right moment |
@@ -60,6 +60,7 @@ URL parameters (all optional, usable in the browser too):
 | `fire=1,2.5` | Fire at these times (test hook: ignores the shell racks, counts as a shot in play) |
 | `aim=x,z` | Auto-aim the gun at a world point every step; `aim=999` or `aim=battleship\|carrier\|cruiser\|destroyer` tracks a ship |
 | `prehit=N` | Pre-fill the battleship's first N peg holes (`prehit=3` + one hit sinks it) |
+| `seed=N` | Repeatable fleet layouts (round k uses seed N+k); otherwise random every round |
 | `presunk=N` | In a round, N ships other than the battleship start already sunk (to reach "fleet sunk") |
 | `view=top` | Start in the overhead view |
 | `nohud`, `noaim` | Hide HUD / aim guide |
@@ -103,7 +104,7 @@ Rendering is software WebGL here, so it's slow (~3–6 s per frame) and frame ra
 
 1. ~~**Input layer**~~ done (`src/input.js`). Remaining: a Web Serial adapter that maps Arduino lines (`T:0.42`, `E:-0.1`, `L`, `F`) onto `input.set()`/`input.push()` (see item 7).
 2. ~~**Round state machine**~~ done. Still open: smoke on damaged ships in the last 15 s (needs the smoke material, see art debt); briefing lights on the physical stations.
-3. **Fleet spawner:** random non-overlapping placements on grid rows/columns at round start; ships cruise slowly.
+3. ~~**Fleet spawner**~~ done. Open tuning: ships may spawn in rows I–J, right in front of the gun, where they fill half the frame and hide ships behind them; the overhead/debrief camera cuts row J off at the bottom edge.
 4. **Hidden information + sonar:** Battleship is about not knowing where the ships are. Design is open. Options: haze/smoke screens that hide ships until a sonar ping briefly outlines them, or ships fully hidden with only ping silhouettes. Prototype one and render it.
 5. **Scoring and ranks** (always positive: Cadet → Admiral) and the debrief overlay.
 6. **Audio:** gun boom, whistle, splash, plastic clatter, crew "you sunk my…" lines, music that speeds up for the last 15 s. Everything must still read with sound off.

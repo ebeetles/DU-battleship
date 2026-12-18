@@ -15,6 +15,66 @@ export const cellCentre = (i, j) => [(i + 0.5) * CELL - HALF, (j + 0.5) * CELL -
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 
+// small seeded PRNG so `seed=` gives the same layouts every time
+export function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0; let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// the round's fleet, biggest first (also the order of the HUD's fleet tracker)
+const FLEET = [
+  { name: 'aircraft carrier', make: makeCarrier, n: 5 },
+  { name: 'battleship', make: makeBattleship, n: 4 },
+  { name: 'cruiser', make: makeCruiser, n: 3 },
+  { name: 'destroyer', make: makeDestroyer, n: 2 },
+];
+const MAX_SPEED = 0.2, MIN_TRAVEL = 1.5; // units/s, cells
+
+// Plan a round's fleet. Each ship gets a lane (a row or a column), a direction and a travel
+// distance: it cruises along its lane for `duration` seconds and eases to a stop, so it never
+// leaves the board. Rules for the cells a ship sweeps from start to stop:
+//   - no two ships' swept cells touch, not even diagonally (keeps the board readable and
+//     makes it obvious which ship a shell hit);
+//   - every swept cell centre is within `reach` of the gun.
+// When a ship can't be fitted, later attempts ask for less travel, the last ones none at all.
+// Pure: no scene access, so it can be tested on its own.
+export function planFleet(rng, { duration, gunX, gunZ, reach = 36 }) {
+  const blocked = Array.from({ length: 10 }, () => Array(10).fill(false));
+  const okCell = ([i, j]) => !blocked[j][i] && Math.hypot((i + 0.5) * CELL - HALF - gunX, (j + 0.5) * CELL - HALF - gunZ) <= reach;
+  const plans = [];
+  for (const spec of FLEET) {
+    const { n } = spec;
+    let plan = null;
+    for (let attempt = 0; attempt < 600 && !plan; attempt++) {
+      const row = rng() < 0.5, lane = Math.floor(rng() * 10), dir = rng() < 0.5 ? 1 : -1;
+      const maxTravel = Math.min(10 - n, (MAX_SPEED * duration) / CELL) * Math.max(0, 1 - attempt / 400);
+      const travel = maxTravel <= MIN_TRAVEL ? maxTravel : MIN_TRAVEL + rng() * (maxTravel - MIN_TRAVEL);
+      const swept = n + Math.ceil(travel - 1e-6);
+      const a = Math.floor(rng() * (10 - swept + 1));
+      const cells = Array.from({ length: swept }, (_, k) => (row ? [a + k, lane] : [lane, a + k]));
+      if (cells.every(okCell)) plan = { spec, row, lane, dir, travelCells: travel, a, swept, cells };
+    }
+    if (!plan) throw new Error(`fleet spawner: no room for the ${spec.name}`);
+    for (const [i, j] of plan.cells) for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+      const ii = i + di, jj = j + dj;
+      if (ii >= 0 && ii < 10 && jj >= 0 && jj < 10) blocked[jj][ii] = true;
+    }
+    const { row, lane, dir, a, swept } = plan;
+    const start = dir > 0 ? a : a + swept - n; // first cell the ship covers
+    const along = (start + n / 2) * CELL - HALF, across = (lane + 0.5) * CELL - HALF;
+    // local +x is the bow: rows sail ±x, columns sail ∓z
+    plan.yaw = row ? (dir > 0 ? 0 : Math.PI) : (dir > 0 ? -Math.PI / 2 : Math.PI / 2);
+    plan.x = row ? along : across; plan.z = row ? across : along;
+    plan.travel = plan.travelCells * CELL;
+    plans.push(plan);
+  }
+  return plans;
+}
+
 export function makeFleet(world) {
   const { scene, fx, water } = world;
   const ships = [];
@@ -44,6 +104,14 @@ export function makeFleet(world) {
     addShip(makeCruiser(), 'cruiser', 7.5, -4.5, Math.PI, 0.3);
     addShip(makeCarrier(), 'aircraft carrier', -4.5, -13.5, 0, 0.14);
     addShip(makeDestroyer(), 'destroyer', -10.5, -3, Math.PI / 2, 0.32);
+  }
+
+  // Random non-overlapping placement on grid rows/columns (see planFleet), turned into ships.
+  function spawnRandom(rng, opts) {
+    for (const p of planFleet(rng, opts)) {
+      const s = addShip(p.spec.make(), p.spec.name, p.x, p.z, p.yaw, p.travel / opts.duration);
+      s.travel = p.travel;
+    }
   }
 
   function placeRedPeg(s, k, drop) {
@@ -92,8 +160,16 @@ export function makeFleet(world) {
     const k = world.STILL ? 1 : 1 - Math.exp(-dt * 2.5); // big ships: heavy, slow response
     for (const s of ships) {
       if (s.state === 'gone') continue;
-      if (s.state === 'afloat') s.d += s.speed * dt;
-      const dd = ((s.d + 45) % 90 + 90) % 90 - 45;
+      let dd;
+      if (s.travel !== undefined) {
+        // lane ship: cruise to the end of the lane, easing off over the last couple of units
+        s.vNow = s.state === 'afloat' ? s.speed * Math.min(1, Math.max(0, (s.travel - s.d) / 2)) : 0;
+        s.d += s.vNow * dt;
+        dd = s.d;
+      } else {
+        if (s.state === 'afloat') s.d += s.speed * dt;
+        dd = ((s.d + 45) % 90 + 90) % 90 - 45; // demo fleet: endless loop
+      }
       s.x = s.x0 + Math.cos(s.yaw) * dd;
       s.z = s.z0 - Math.sin(s.yaw) * dd;
       const [y, p, r] = ride(s, s.len, s.beam, t, 0.55, 0.45);
@@ -230,7 +306,7 @@ export function makeFleet(world) {
       if (s.state === 'gone') { A.set(0, 0, 0, 0); B.set(0, 0, 0, 0); return; }
       const fade = s.state === 'sinking' ? 1 - THREE.MathUtils.smoothstep(s.sinkT, 2, 9) : 1;
       A.set(s.x, s.z, -s.yaw, s.len * 1.02 * Math.max(fade, 0.01));
-      B.set(s.beam * 1.05 * Math.max(fade, 0.01), s.state === 'afloat' ? Math.min(1, s.speed * 4) : 0.4 * fade, 0, 0);
+      B.set(s.beam * 1.05 * Math.max(fade, 0.01), s.state === 'afloat' ? Math.min(1, (s.vNow ?? s.speed) * 4) : 0.4 * fade, 0, 0);
     });
     water.uniforms.uPegs.value.forEach((v, i) => { const f = missPegs[i]; if (f) v.set(f.x, f.z, 0.42); else v.set(0, 0, 0); });
   }
@@ -265,7 +341,7 @@ export function makeFleet(world) {
 
   return {
     ships, missPegs, hooks, byName, clear, busy, scuttle,
-    spawnDemo, placeRedPeg, pegHit, spawnMissPeg, pegMiss,
+    spawnDemo, spawnRandom, placeRedPeg, pegHit, spawnMissPeg, pegMiss,
     updateShips, updateAnims, updatePieces, pushWaterUniforms,
   };
 }
