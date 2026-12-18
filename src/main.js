@@ -5,7 +5,7 @@ import { waveHeight } from './waves.js';
 import { makeFleet } from './fleet.js';
 import { makeArtillery } from './artillery.js';
 import { makeGame, dressDemo } from './game.js';
-import { setupInput } from './input.js';
+import { makeInput } from './input.js';
 import { makePost } from './post.js';
 import { makeFx } from './fx.js';
 
@@ -71,28 +71,22 @@ const { gunState } = artillery;
 // ---------- camera: periscope <-> overhead debrief ----------
 world.ov = params.get('view') === 'top' ? 1 : 0;
 let ovTarget = world.ov;
-const keys = setupInput(renderer.domElement, {
-  fire: () => game.fire(),
-  load: () => game.load(),
-  toggleView: () => { ovTarget = ovTarget ? 0 : 1; },
-  toggleAim: () => { artillery.aim.show = !artillery.aim.show; },
-  drag: (dx, dy) => {
-    cam.yaw -= dx * 0.003;
-    gunState.elev = THREE.MathUtils.clamp(gunState.elev - dy * 0.002, gunState.minE, gunState.maxE);
-  },
-});
+const input = makeInput(renderer.domElement);
+// booth-operator / developer toggles (not crew controls)
+function handleOps() {
+  for (const op of input.drainOps()) {
+    if (op === 'toggleView') ovTarget = ovTarget ? 0 : 1;
+    else if (op === 'toggleAim') artillery.aim.show = !artillery.aim.show;
+    else if (op === 'toggleHud') document.body.classList.toggle('nohud');
+    else if (op === 'reset') location.reload();
+  }
+}
 
 const qPeri = new THREE.Quaternion(), qTop = new THREE.Quaternion();
 const pPeri = new THREE.Vector3(), pTop = new THREE.Vector3(0, 46, 21);
 qTop.setFromRotationMatrix(new THREE.Matrix4().lookAt(pTop, new THREE.Vector3(0, 0, -1.5), new THREE.Vector3(0, 1, 0)));
 const eul = new THREE.Euler(0, 0, 0, 'YXZ');
 function updateCamera(t, dt) {
-  const turn = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
-  const elev = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
-  if (world.ov < 0.5) {
-    cam.yaw += turn * dt * 0.5;
-    gunState.elev = THREE.MathUtils.clamp(gunState.elev + elev * dt * 0.3, gunState.minE, gunState.maxE);
-  }
   world.ov += (ovTarget - world.ov) * (STILL ? 1 : 1 - Math.exp(-dt * 1.6));
   world.shake *= Math.exp(-dt * 5);
   const ov = world.ov;
@@ -160,6 +154,7 @@ function updateHud() {
 }
 
 const game = makeGame(world, fleet, artillery, { callout, renderTubes, flashEmpty });
+window.__game = { world, fleet, artillery, game, input }; // debug handle for tests and the console
 
 // ---------- loop ----------
 const fireQ = (params.get('fire') || '').split(',').filter(Boolean).map(Number).sort((a, b) => a - b);
@@ -167,6 +162,8 @@ const aimQ = params.has('aim') ? params.get('aim').split(',').map(Number) : null
 function step(t, dt) {
   if (aimQ) { const s = fleet.byName('battleship'); artillery.aimAt(aimQ[0] === 999 ? s.x + 0.8 : aimQ[0], aimQ[0] === 999 ? s.z : aimQ[1]); }
   while (fireQ.length && fireQ[0] <= t) { fireQ.shift(); game.fire(); }
+  handleOps();
+  game.step(dt, input);
   water.uniforms.uTime.value = t;
   updateCamera(t, dt);
   artillery.updateGun(dt);

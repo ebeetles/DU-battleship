@@ -25,7 +25,7 @@ Controls: A/D traverse · W/S elevate · drag to aim · Space or click fire · L
 | `src/fleet.js` | Ships on the board: placement, motion, wave riding, red/white pegs, peg-drop anims, sinking/breakup, sailors, water uniforms for hulls and pegs. Board helpers (`cellOf`, `cellCentre`) |
 | `src/artillery.js` | Twin deck gun: ballistics, shells in flight, hit/miss detection (reports through `hooks.onHit/onMiss`), aim preview, gun recoil/flash |
 | `src/game.js` | Rules: shell racks, what a hit/miss/sink means, callouts. Demo-fleet dressing |
-| `src/input.js` | Keyboard and mouse |
+| `src/input.js` | The input contract: `signals` (`traverse`, `elevate`, `elevateAbs`), `events` (`load`/`fire`/`start`), and a separate `ops` channel for operator toggles (view/aim/HUD/reset). Keyboard and mouse map onto it; hardware adapters call `set()`/`push()`. Nothing else reads raw keys |
 | `src/ships.js` | Procedural toy models: hulls, turrets, battleship/cruiser/destroyer/carrier, pegs, sailors in life rings, shells, player gun. Plastic material helper |
 | `src/water.js` | Ocean shader: waves, reflections, the printed board under the water, foam around hulls and pegs, wakes, haze. Board canvas texture |
 | `src/waves.js` | The wave model, in JS **and** GLSL. Floating objects use the JS copy; the shader uses the GLSL copy. Change both or neither |
@@ -92,7 +92,7 @@ Rendering is software WebGL here, so it's slow (~3–6 s per frame) and frame ra
 
 ## Backlog (in order)
 
-1. **Input layer** (`src/input.js`): the game reads only these signals: `traverse` (−1..1 rate), `elevate` (−1..1 rate or absolute angle), `load`, `fire`, `start`. Keyboard/mouse map onto them now. Later a Web Serial adapter maps Arduino lines (`T:0.42`, `E:-0.1`, `L`, `F`) onto the same signals. No game code reads raw keys.
+1. ~~**Input layer**~~ done (`src/input.js`). Remaining: a Web Serial adapter that maps Arduino lines (`T:0.42`, `E:-0.1`, `L`, `F`) onto `input.set()`/`input.push()` (see item 7).
 2. **Round state machine:** attract → briefing (15 s) → play (1:45, ~12 shells) → debrief (overhead camera, every peg, rank) → attract. Target 2:30 per crew.
 3. **Fleet spawner:** random non-overlapping placements on grid rows/columns at round start; ships cruise slowly.
 4. **Hidden information + sonar:** Battleship is about not knowing where the ships are. Design is open. Options: haze/smoke screens that hide ships until a sonar ping briefly outlines them, or ships fully hidden with only ping silhouettes. Prototype one and render it.

@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { makeShell, makeGun } from './ships.js';
 import { waveHeight } from './waves.js';
 import { cellOf } from './fleet.js';
+import { TRAVERSE_RATE, ELEVATE_RATE } from './input.js';
 
 export const GRAV = 12, V0 = Math.sqrt(38 * GRAV); // ~38 units max range at 45° (just past the far edge of the board)
 
@@ -51,6 +52,13 @@ export function makeArtillery(world, fleet) {
       if (Math.hypot(L.x - m.x, L.z - m.z) < D) lo = mid; else hi = mid;
     }
     gunState.elev = (lo + hi) / 2;
+  }
+
+  // turn and raise the gun from the input signals (rates, or an absolute elevation)
+  function steer(sig, dt) {
+    cam.yaw += sig.traverse * TRAVERSE_RATE * dt;
+    const want = sig.elevateAbs ?? gunState.elev + sig.elevate * ELEVATE_RATE * dt;
+    gunState.elev = THREE.MathUtils.clamp(want, gunState.minE, gunState.maxE);
   }
 
   // fire one shell now (the game decides whether a shell is available)
@@ -148,5 +156,5 @@ export function makeArtillery(world, fleet) {
     gun.visible = world.ov < 0.5;
   }
 
-  return { gunState, shells, hooks, aim, aimAt, launch, updateShells, updateAim, updateGun };
+  return { gunState, shells, hooks, aim, aimAt, steer, launch, updateShells, updateAim, updateGun };
 }

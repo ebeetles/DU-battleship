@@ -37,6 +37,17 @@ export function makeGame(world, fleet, artillery, hud) {
   };
   fleet.hooks.onSunk = (s) => hud.callout(`You sunk the ${s.name}!`, 'sunk');
 
+  // one simulation step of crew input: aim, then the load / fire / start events in order
+  function step(dt, input) {
+    const sig = input.poll(dt);
+    if (world.ov < 0.5) artillery.steer(sig, dt);
+    for (const ev of input.drainEvents()) {
+      if (ev === 'fire') fire();
+      else if (ev === 'load') load();
+      // 'start' has no meaning until rounds exist
+    }
+  }
+
   hud.renderTubes(racks);
-  return { racks, fire, load };
+  return { racks, fire, load, step };
 }
