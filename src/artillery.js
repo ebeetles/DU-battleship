@@ -156,5 +156,18 @@ export function makeArtillery(world, fleet) {
     gun.visible = world.ov < 0.5;
   }
 
-  return { gunState, shells, hooks, aim, aimAt, steer, launch, updateShells, updateAim, updateGun };
+  // shells still in the air
+  const inFlight = () => shells.reduce((n, sh) => n + sh.alive, 0);
+  function clear() {
+    for (const sh of shells) if (sh.alive) scene.remove(sh.obj);
+    shells.length = 0;
+  }
+  // the gun's rest pose at the start of a round
+  const pose0 = { yaw: cam.yaw, elev: gunState.elev };
+  function resetPose() {
+    cam.yaw = pose0.yaw; gunState.elev = pose0.elev;
+    gunState.recoil = 0; gunState.flash = 0;
+  }
+
+  return { gunState, shells, hooks, aim, aimAt, steer, launch, inFlight, clear, resetPose, updateShells, updateAim, updateGun };
 }

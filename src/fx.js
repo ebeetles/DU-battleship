@@ -73,6 +73,12 @@ export function makeFx(scene) {
       }
       chipsMesh.instanceColor.needsUpdate = true;
     },
+    // kill every live particle (used under the wipe between rounds)
+    clear() {
+      for (const o of P) o.on = false;
+      for (const o of C) o.on = false;
+      for (const c of crowns) { c.on = false; c.m.visible = false; }
+    },
     update(dt, t) {
       for (const c of crowns) {
         if (!c.on) continue;

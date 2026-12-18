@@ -14,17 +14,20 @@ No build step. Plain ES modules with an import map; three.js r187 is vendored in
 python3 -m http.server 8000      # then open http://localhost:8000
 ```
 
-Controls: A/D traverse · W/S elevate · drag to aim · Space or click fire · L load · G aim guide · V overhead view · H hide HUD · R reset.
+Controls: Enter (or fire) start · A/D traverse · W/S elevate · drag to aim · Space or click fire · L load · G aim guide · V overhead view · H hide HUD · R reset.
+
+The page boots into attract mode. A round: attract → briefing (15 s) → play (1:45, 12 shells, racks start empty) → over (2.5 s callout; 4 s if the whole fleet sank) → debrief (25 s, overhead view, mission report; fire skips it after 5 s) → attract. A navy wipe covers each board reset. `?state=sandbox` is the old free-play style test (full racks, endless shells, help chip).
 
 ## Files
 
 | File | What it holds |
 | --- | --- |
 | `index.html` | Page, import map, all HUD markup and CSS |
-| `src/main.js` | Wiring: renderer, lighting, haze, water, post, camera (gun view ↔ overhead), HUD, still-mode test hooks, `step`/`draw` loop. Owns the shared `world` object (`scene`, `camera`, `fx`, `cam`, `ov`, `shake`…) |
+| `src/main.js` | Wiring: renderer, lighting, haze, water, post, camera (gun view ↔ overhead), still-mode test hooks, `step`/`draw` loop. Owns the shared `world` object (`scene`, `camera`, `fx`, `cam`, `ov`, `shake`…) |
 | `src/fleet.js` | Ships on the board: placement, motion, wave riding, red/white pegs, peg-drop anims, sinking/breakup, sailors, water uniforms for hulls and pegs. Board helpers (`cellOf`, `cellCentre`) |
 | `src/artillery.js` | Twin deck gun: ballistics, shells in flight, hit/miss detection (reports through `hooks.onHit/onMiss`), aim preview, gun recoil/flash |
-| `src/game.js` | Rules: shell racks, what a hit/miss/sink means, callouts. Demo-fleet dressing |
+| `src/game.js` | Rules and the round state machine (attract/briefing/play/over/debrief/sandbox), shell racks + reserve, stats, rank, screen wipe, `view()` for the HUD. All timing on simulation time |
+| `src/hud.js` | DOM HUD driven by `game.view()`: gun readouts, timer, fleet tracker, briefing cards, mission report, wipe. In still mode it freezes CSS animations at the right moment |
 | `src/input.js` | The input contract: `signals` (`traverse`, `elevate`, `elevateAbs`), `events` (`load`/`fire`/`start`), and a separate `ops` channel for operator toggles (view/aim/HUD/reset). Keyboard and mouse map onto it; hardware adapters call `set()`/`push()`. Nothing else reads raw keys |
 | `src/ships.js` | Procedural toy models: hulls, turrets, battleship/cruiser/destroyer/carrier, pegs, sailors in life rings, shells, player gun. Plastic material helper |
 | `src/water.js` | Ocean shader: waves, reflections, the printed board under the water, foam around hulls and pegs, wakes, haze. Board canvas texture |
@@ -51,15 +54,21 @@ URL parameters (all optional, usable in the browser too):
 | --- | --- |
 | `still` | Step from 0 to `t` without drawing, draw one frame, set `window.__ready` |
 | `t` | Time in seconds |
-| `fire=1,2.5` | Fire at these times |
-| `aim=x,z` | Auto-aim the gun at a world point every step; `aim=999` tracks the battleship |
+| `state=` | Start in `attract` (default), `briefing`, `play`, `debrief` or `sandbox` |
+| `brieflen`, `roundlen`, `debrieflen` | Phase lengths in seconds (15 / 105 / 25), shorten for tests |
+| `start=1` | Press start at these times |
+| `fire=1,2.5` | Fire at these times (test hook: ignores the shell racks, counts as a shot in play) |
+| `aim=x,z` | Auto-aim the gun at a world point every step; `aim=999` or `aim=battleship\|carrier\|cruiser\|destroyer` tracks a ship |
 | `prehit=N` | Pre-fill the battleship's first N peg holes (`prehit=3` + one hit sinks it) |
+| `presunk=N` | In a round, N ships other than the battleship start already sunk (to reach "fleet sunk") |
 | `view=top` | Start in the overhead view |
 | `nohud`, `noaim` | Hide HUD / aim guide |
 | `cx`, `cz`, `yaw`, `pitch`, `eye`, `elev` | Camera / gun pose |
 | `exp`, `fog` | Exposure, haze density |
 
 For refactors, prove nothing changed: `--seed N` makes particles repeat exactly, `--out DIR` writes to `shots/DIR/`, and `tools/diff.py shots/A shots/B` compares two folders pixel by pixel.
+
+Round examples: `state=briefing&t=8` (crew roles), `state=play&roundlen=20&t=8.5` (last 15 s), `state=play&roundlen=10&aim=999&fire=1,3,5,7&prehit=1&t=22` (debrief), `state=play&presunk=3&prehit=3&aim=999&fire=1&t=4.6` (fleet sunk), `start=0.5&brieflen=3&roundlen=6&debrieflen=6&t=21` (a whole round back to attract). `window.__game` exposes the modules for live tests.
 
 Rendering is software WebGL here, so it's slow (~3–6 s per frame) and frame rate means nothing. Check performance on the real booth laptop.
 
@@ -93,7 +102,7 @@ Rendering is software WebGL here, so it's slow (~3–6 s per frame) and frame ra
 ## Backlog (in order)
 
 1. ~~**Input layer**~~ done (`src/input.js`). Remaining: a Web Serial adapter that maps Arduino lines (`T:0.42`, `E:-0.1`, `L`, `F`) onto `input.set()`/`input.push()` (see item 7).
-2. **Round state machine:** attract → briefing (15 s) → play (1:45, ~12 shells) → debrief (overhead camera, every peg, rank) → attract. Target 2:30 per crew.
+2. ~~**Round state machine**~~ done. Still open: smoke on damaged ships in the last 15 s (needs the smoke material, see art debt); briefing lights on the physical stations.
 3. **Fleet spawner:** random non-overlapping placements on grid rows/columns at round start; ships cruise slowly.
 4. **Hidden information + sonar:** Battleship is about not knowing where the ships are. Design is open. Options: haze/smoke screens that hide ships until a sonar ping briefly outlines them, or ships fully hidden with only ping silhouettes. Prototype one and render it.
 5. **Scoring and ranks** (always positive: Cadet → Admiral) and the debrief overlay.

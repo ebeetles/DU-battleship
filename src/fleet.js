@@ -237,8 +237,34 @@ export function makeFleet(world) {
 
   const byName = (name) => ships.find((s) => s.name === name);
 
+  // free a ship or debris piece: geometries always; materials only when they own a texture
+  // (sticker decals, the carrier's deck paint). Shared plastic materials stay cached.
+  function dispose(obj) {
+    scene.remove(obj);
+    obj.traverse((o) => {
+      if (!o.isMesh) return;
+      o.geometry?.dispose();
+      for (const m of [].concat(o.material)) if (m?.map) { m.map.dispose(); m.dispose(); }
+    });
+  }
+  // remove everything from the board: ships, pegs, debris, sailors, pending animations
+  function clear() {
+    for (const s of ships) dispose(s.obj);
+    for (const f of missPegs) dispose(f.obj);
+    for (const p of pieces) dispose(p.obj);
+    for (const a of anims) if (a.obj) dispose(a.obj);
+    ships.length = missPegs.length = pieces.length = anims.length = 0;
+    for (const v of water.uniforms.uShips.value) v.set(0, 0, 0, 0);
+    for (const v of water.uniforms.uShipsB.value) v.set(0, 0, 0, 0);
+    for (const v of water.uniforms.uPegs.value) v.set(0, 0, 0);
+  }
+  // remove a ship as if it had already sunk (test hook)
+  function scuttle(s) { s.state = 'gone'; dispose(s.obj); }
+  // still settling: pegs dropping or a breakup queued
+  const busy = () => anims.length > 0;
+
   return {
-    ships, missPegs, hooks, byName,
+    ships, missPegs, hooks, byName, clear, busy, scuttle,
     spawnDemo, placeRedPeg, pegHit, spawnMissPeg, pegMiss,
     updateShips, updateAnims, updatePieces, pushWaterUniforms,
   };

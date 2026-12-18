@@ -1,5 +1,13 @@
-// Game rules: what a shot costs, what a hit or miss means, what the crew is told.
-// (Round states arrive in the next step.)
+import * as THREE from 'three';
+
+// Game rules and the round: attract → briefing → play → over → debrief → attract.
+// Reads only the input contract (signals + load/fire/start events) and drives the HUD
+// through `view()`. All timing runs on simulation time, so still frames are exact.
+
+export const SHELLS_PER_ROUND = 12;
+const RACKS = 3;
+// placeholder ranks by ships sunk (real scoring is backlog item 5)
+export const RANKS = ['Cadet', 'Lieutenant', 'Captain', 'Captain', 'Admiral'];
 
 // the style test's hand-placed damage: a couple of red pegs and a scatter of misses
 export function dressDemo(fleet, prehit) {
@@ -11,22 +19,45 @@ export function dressDemo(fleet, prehit) {
 }
 
 export function makeGame(world, fleet, artillery, hud) {
-  const racks = [true, true, true];
+  const { num, params } = world;
+  const DUR = { brief: num('brieflen', 15), play: num('roundlen', 105), debrief: num('debrieflen', 25), over: 2.5, overSunk: 4, skip: 5 };
+  const prehit = num('prehit', -1);
 
+  const g = {
+    state: 'attract', t: 0,
+    racks: Array(RACKS).fill(false), reserve: 0,
+    shots: 0, hits: 0, sunk: 0, endReason: null,
+    emptyT: 0, said15: false, wipe: null, leftAtEnd: 0,
+  };
+  const live = () => g.state === 'play' || g.state === 'over'; // stats count while shells can still land
+
+  function setState(s) { g.state = s; g.t = 0; }
+
+  // ---------- shells ----------
   function fire() {
     if (world.ov > 0.3) return;
-    const k = racks.indexOf(true);
+    const k = g.racks.indexOf(true);
     if (k < 0) { hud.flashEmpty(); return; }
-    racks[k] = false; hud.renderTubes(racks);
+    g.racks[k] = false; hud.renderTubes(g.racks);
+    if (g.state === 'play') g.shots++;
     artillery.launch();
   }
   function load() {
-    const k = racks.indexOf(false);
-    if (k < 0) return;
-    racks[k] = true; hud.renderTubes(racks, k);
+    const k = g.racks.indexOf(false);
+    if (k < 0 || g.reserve <= 0) return;
+    g.racks[k] = true; if (g.state !== 'sandbox') g.reserve--;
+    hud.renderTubes(g.racks, k);
+  }
+  // still-mode `fire=` hook: launches regardless of racks so old test URLs keep working
+  function testFire() {
+    if (world.ov > 0.3) return;
+    if (g.state === 'play') g.shots++;
+    artillery.launch();
   }
 
+  // ---------- hits, misses, sinks ----------
   artillery.hooks.onHit = (s, lx, cell) => {
+    if (live()) g.hits++;
     hud.callout(`Hit!${cell ? ' ' + cell.name : ''}`, 'hit');
     fleet.pegHit(s, lx);
   };
@@ -35,19 +66,129 @@ export function makeGame(world, fleet, artillery, hud) {
     fleet.pegMiss(cell);
     hud.callout(`Miss ${cell.name}`, 'miss');
   };
-  fleet.hooks.onSunk = (s) => hud.callout(`You sunk the ${s.name}!`, 'sunk');
+  fleet.hooks.onSunk = (s) => {
+    if (live()) g.sunk++;
+    hud.callout(`You sunk the ${s.name}!`, 'sunk');
+  };
 
-  // one simulation step of crew input: aim, then the load / fire / start events in order
-  function step(dt, input) {
+  // ---------- round flow ----------
+  // the screen fades to navy, `fn` swaps the world while it's covered, then it fades back
+  const WIPE_IN = 0.35, WIPE_HOLD = 0.15, WIPE_OUT = 0.4;
+  function wipeTo(fn) { if (!g.wipe) g.wipe = { t: 0, fn, done: false }; }
+  function stepWipe(dt) {
+    const w = g.wipe; if (!w) return;
+    w.t += dt;
+    if (!w.done && w.t >= WIPE_IN) { w.done = true; w.fn(); }
+    if (w.t >= WIPE_IN + WIPE_HOLD + WIPE_OUT) g.wipe = null;
+  }
+  function wipeAmount() {
+    const w = g.wipe; if (!w) return 0;
+    if (w.t < WIPE_IN) return w.t / WIPE_IN;
+    if (w.t < WIPE_IN + WIPE_HOLD) return 1;
+    return Math.max(0, 1 - (w.t - WIPE_IN - WIPE_HOLD) / WIPE_OUT);
+  }
+
+  // a fresh board for a new crew (the fleet spawner replaces spawnDemo here)
+  function freshRound() {
+    world.fx.clear(); artillery.clear(); fleet.clear();
+    fleet.spawnDemo();
+    if (prehit >= 0) { const bs = fleet.byName('battleship'); for (let k = 0; k < Math.min(prehit, bs.holes.length); k++) fleet.placeRedPeg(bs, k, false); }
+    artillery.resetPose();
+    g.racks.fill(false); g.reserve = SHELLS_PER_ROUND;
+    g.shots = g.hits = g.sunk = 0; g.endReason = null; g.emptyT = 0; g.said15 = false;
+    // test hook: presunk=N starts the round with N ships (not the battleship) already gone
+    for (const s of fleet.ships.filter((x) => x.name !== 'battleship').slice(0, num('presunk', 0))) { fleet.scuttle(s); g.sunk++; }
+    hud.renderTubes(g.racks);
+  }
+  function startRound() {
+    wipeTo(() => { freshRound(); world.ovTarget = 0; world.ov = 0; setState('briefing'); });
+  }
+  function endRound(reason) {
+    g.endReason = reason;
+    g.leftAtEnd = Math.max(0, DUR.play - g.t);
+    setState('over');
+    if (reason === 'fleet') {
+      hud.callout('Fleet sunk!', 'sunk');
+      // toy-colour confetti burst in front of the gun
+      const c = world.camera, at = new THREE.Vector3(0, 0, -16).applyQuaternion(c.quaternion).add(c.position);
+      at.y = 3;
+      world.fx.chips(at, ['#ffcf3f', '#e0312b', '#ffffff', '#3fa7ff'], 120, 2.2);
+    } else hud.callout(reason === 'time' ? 'Time!' : 'Out of shells!', 'hit');
+  }
+  function toAttract() {
+    wipeTo(() => {
+      world.fx.clear(); artillery.clear(); fleet.clear();
+      fleet.spawnDemo(); dressDemo(fleet, -1);
+      artillery.resetPose();
+      g.racks.fill(false); g.reserve = 0; hud.renderTubes(g.racks);
+      world.ovTarget = 0; world.ov = 0;
+      setState('attract');
+    });
+  }
+
+  // ---------- one simulation step ----------
+  function step(t, dt, input) {
+    g.t += dt;
+    stepWipe(dt);
     const sig = input.poll(dt);
-    if (world.ov < 0.5) artillery.steer(sig, dt);
-    for (const ev of input.drainEvents()) {
-      if (ev === 'fire') fire();
-      else if (ev === 'load') load();
-      // 'start' has no meaning until rounds exist
+    const events = input.drainEvents();
+    if (g.wipe && !g.wipe.done) return; // fading out of the old state: ignore the crew until the swap
+
+    const canAim = world.ov < 0.5 && g.state !== 'over' && g.state !== 'debrief';
+    if (canAim) artillery.steer(sig, dt);
+
+    for (const ev of events) {
+      if (g.state === 'attract') { if (ev === 'fire' || ev === 'start') startRound(); }
+      else if (g.state === 'briefing') { if (ev === 'load') load(); } // fire stays locked until GO
+      else if (g.state === 'play' || g.state === 'sandbox') { if (ev === 'fire') fire(); else if (ev === 'load') load(); }
+      else if (g.state === 'debrief') { if ((ev === 'fire' || ev === 'start') && g.t > DUR.skip) toAttract(); }
+    }
+
+    if (g.state === 'briefing' && g.t >= DUR.brief) {
+      setState('play');
+      hud.callout('Fire!', 'hit');
+    } else if (g.state === 'play') {
+      const left = DUR.play - g.t;
+      if (!g.said15 && left <= 15 && DUR.play > 20) { g.said15 = true; hud.callout('15 seconds!', 'hit'); }
+      const empty = g.reserve === 0 && !g.racks.includes(true) && artillery.inFlight() === 0 && !fleet.busy();
+      g.emptyT = empty ? g.emptyT + dt : 0;
+      if (fleet.ships.length && fleet.ships.every((s) => s.state !== 'afloat')) endRound('fleet');
+      else if (left <= 0) endRound('time');
+      else if (g.emptyT > 2) endRound('shells');
+    } else if (g.state === 'over' && g.t >= (g.endReason === 'fleet' ? DUR.overSunk : DUR.over)) {
+      setState('debrief');
+      world.ovTarget = 1;
+    } else if (g.state === 'debrief' && g.t >= DUR.debrief) {
+      toAttract();
     }
   }
 
-  hud.renderTubes(racks);
-  return { racks, fire, load, step };
+  // ---------- what the HUD shows ----------
+  function view() {
+    const total = fleet.ships.length;
+    return {
+      state: g.state, t: g.t,
+      brief: DUR.brief, timeLeft: g.state === 'play' ? Math.max(0, DUR.play - g.t) : g.state === 'briefing' ? DUR.play : g.leftAtEnd ?? 0,
+      reserve: g.reserve, racks: g.racks,
+      needLoad: (g.state === 'play' || g.state === 'briefing') && !g.racks.includes(true) && g.reserve > 0,
+      ships: fleet.ships.map((s) => ({ name: s.name, holes: s.holes.length, filled: s.filled.filter(Boolean).length, sunk: s.state !== 'afloat' })),
+      shots: g.shots, hits: g.hits, sunk: g.sunk, total, endReason: g.endReason,
+      rank: RANKS[Math.min(g.sunk, RANKS.length - 1)],
+      canSkip: g.state === 'debrief' && g.t > DUR.skip,
+      wipe: wipeAmount(),
+    };
+  }
+
+  // ---------- starting state (state= URL param) ----------
+  {
+    const s = params.get('state') || 'attract';
+    if (s === 'sandbox') { g.racks.fill(true); g.reserve = Infinity; setState('sandbox'); }
+    else if (s === 'briefing' || s === 'play' || s === 'debrief') {
+      freshRound(); setState(s);
+      if (s === 'debrief') { world.ovTarget = 1; world.ov = 1; }
+    }
+    hud.renderTubes(g.racks);
+  }
+
+  return { g, fire, load, testFire, step, view };
 }

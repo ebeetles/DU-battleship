@@ -7,7 +7,7 @@ python3 -m http.server 8000
 # open http://localhost:8000
 ```
 
-A/D traverse · W/S elevate · drag to aim · Space/click fire · L load · G aim guide · V overhead view · H hide HUD · R reset
+Enter start · A/D traverse · W/S elevate · drag to aim · Space/click fire · L load · G aim guide · V overhead view · H hide HUD · R reset
 
 - Game design: `docs/design.md`
 - Target look: `docs/reference/`

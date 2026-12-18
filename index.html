@@ -60,12 +60,96 @@
   .chip { position: absolute; left: 28px; top: 26px; background: rgba(12,28,44,.55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border-radius: 14px; padding: 10px 14px; font-size: 13px; line-height: 1.5; font-weight: 600; color: #e8f1f7; }
   .chip b { color: #ffcf3f; font-weight: 900; letter-spacing: .06em; }
   kbd { font: inherit; font-weight: 800; background: rgba(255,255,255,.14); border-radius: 5px; padding: 0 5px; }
+  /* ---------- round HUD ---------- */
+  body.still *, body.still *::before, body.still *::after { transition: none !important; }
+  .fade { opacity: 0; transition: opacity .45s; }
+  .t-main, .b-head, .b-count { font-weight: 900; color: #ffcf3f; -webkit-text-stroke: 3px #1d2a44; paint-order: stroke fill; text-shadow: 0 6px 0 #1d2a44, 0 10px 24px rgba(0,0,0,.35); white-space: nowrap; }
+  .navy { background: rgba(12,28,44,.62); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+
+  /* which parts show in which state */
+  .gunhud { transition: opacity .4s; }
+  body[data-state=attract] .gunhud, body[data-state=debrief] .gunhud { opacity: 0; }
+  body[data-state=attract] .tubes, body[data-state=attract] .tubes-label, body[data-state=debrief] .tubes, body[data-state=debrief] .tubes-label { opacity: 0; }
+  .tubes, .tubes-label { transition: opacity .4s; }
+  .chip { display: none; }
+  body[data-state=sandbox] .chip { display: block; }
+  body[data-state=briefing] .timer, body[data-state=play] .timer, body[data-state=over] .timer,
+  body[data-state=briefing] .fleetbox, body[data-state=play] .fleetbox, body[data-state=over] .fleetbox,
+  body[data-state=attract] .title, body[data-state=briefing] .brief, .report.show { opacity: 1; }
+
+  /* attract */
+  .title { position: absolute; left: 50%; top: 21%; transform: translate(-50%, -50%); text-align: center; }
+  .t-main { font-size: clamp(40px, 6.6vw, 112px); letter-spacing: .01em; line-height: 1; }
+  .t-sub { display: inline-block; margin-top: 26px; border-radius: 999px; padding: 10px 26px 12px; font-weight: 900; font-size: clamp(16px, 1.7vw, 28px); letter-spacing: .12em; animation: beckon 1.6s ease-in-out infinite; }
+  .t-sub b { color: #1d2a44; background: #ffcf3f; border-radius: 999px; padding: 2px 14px 3px; margin: 0 4px; box-shadow: 0 3px 0 #c99a10; }
+  .t-keys { margin-top: 12px; font-size: 14px; font-weight: 800; letter-spacing: .08em; opacity: .85; text-shadow: 0 1px 2px rgba(0,20,40,.6); }
+  @keyframes beckon { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+
+  /* timer */
+  .timer { position: absolute; right: 30px; top: 26px; border-radius: 22px; padding: 8px 20px 10px; text-align: center; min-width: 120px; transition: opacity .45s, background .3s; }
+  .timer span { display: block; font-weight: 900; font-size: 13px; letter-spacing: .18em; opacity: .9; }
+  .timer b { display: block; color: #ffcf3f; font-weight: 900; font-size: 44px; line-height: 1.05; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+  .timer.hurry { background: #ff5a4a; box-shadow: 0 4px 0 #b83226, 0 8px 22px rgba(0,0,0,.25); animation: hurry .9s ease-in-out infinite; }
+  .timer.hurry b { color: #fff8e8; }
+  @keyframes hurry { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+
+  /* fleet tracker */
+  .fleetbox { position: absolute; left: 28px; top: 26px; border-radius: 16px; padding: 12px 16px 10px; }
+  .frow { display: flex; align-items: center; gap: 6px; height: 26px; }
+  .frow span { width: 118px; font-weight: 900; font-size: 14px; letter-spacing: .12em; }
+  .frow i { width: 14px; height: 14px; border-radius: 50%; border: 2.5px solid rgba(255,248,232,.6); box-sizing: border-box; }
+  .frow i.hit { background: #e0312b; border-color: #fff8e8; }
+  .frow em { font-style: normal; font-weight: 900; font-size: 11px; letter-spacing: .12em; color: #fff8e8; background: #e0312b; border-radius: 999px; padding: 2px 8px 3px; margin-left: 6px; }
+  .frow.sunk span { opacity: .55; text-decoration: line-through; text-decoration-thickness: 2px; }
+
+  /* shells: reserve count and the LOAD! nudge */
+  .tubes-label b { color: #ffcf3f; margin-left: 4px; }
+  .tubes.needload .tube { animation: needload .8s ease-in-out infinite; }
+  @keyframes needload { 0%, 100% { border-color: rgba(255,248,232,.55); } 50% { border-color: #ffcf3f; box-shadow: 0 0 14px rgba(255,207,63,.6); } }
+
+  /* briefing */
+  .brief { position: absolute; left: 50%; top: 9%; transform: translateX(-50%); text-align: center; }
+  .b-head { font-size: clamp(30px, 4.4vw, 74px); line-height: 1; }
+  .b-sub { display: inline-block; margin-top: 16px; border-radius: 999px; padding: 7px 18px 8px; font-weight: 900; font-size: 16px; letter-spacing: .1em; }
+  .b-sub b { color: #ffcf3f; }
+  .roles { display: flex; gap: 16px; justify-content: center; margin-top: 22px; }
+  .role { width: 210px; border-radius: 20px; padding: 12px 14px 14px; opacity: .35; transform: scale(.94); transition: opacity .3s, transform .3s, background .3s, color .3s; }
+  .role.lit { opacity: 1; transform: none; }
+  .role.on { background: #ffcf3f; color: #1d2a44; box-shadow: 0 5px 0 #c99a10, 0 10px 24px rgba(0,0,0,.25); transform: scale(1.06); }
+  .role b { display: block; font-size: 26px; font-weight: 900; letter-spacing: .1em; }
+  .role span { display: block; font-size: 15px; font-weight: 800; margin-top: 2px; }
+  .role kbd { display: inline-block; margin-top: 8px; font-size: 12px; background: rgba(255,255,255,.16); }
+  .role.on kbd { background: rgba(29,42,68,.14); }
+  .b-count { font-size: clamp(60px, 9vw, 150px); line-height: 1; margin-top: 10px; display: none; }
+  .brief[data-phase="0"] .roles, .brief[data-phase="2"] .roles { display: none; }
+  body[data-state=briefing] .tapewrap, body[data-state=briefing] .caret, body[data-state=briefing] .brg { opacity: 0; }
+  .brief[data-phase="2"] .b-count { display: block; }
+  .brief[data-phase="1"] .b-sub, .brief[data-phase="2"] .b-sub { display: none; }
+
+  /* debrief report */
+  .report { position: absolute; right: 26px; top: 50%; transform: translate(30px, -50%); width: 300px; box-sizing: border-box; border-radius: 26px; padding: 22px 24px 20px; text-align: center; background: rgba(16,32,52,.8); border: 3px solid rgba(255,248,232,.35); box-shadow: 0 16px 40px rgba(0,0,0,.3); transition: opacity .5s, transform .5s cubic-bezier(.2,1.4,.4,1); }
+  .report.show { transform: translate(0, -50%); }
+  .report .eyebrow { font-weight: 900; font-size: 13px; letter-spacing: .22em; opacity: .85; }
+  .report .badge { width: 92px; height: 92px; margin: 12px auto 4px; border-radius: 50%; background: #1d2a44; border: 4px solid #ffcf3f; box-shadow: 0 4px 0 #c99a10; display: grid; place-items: center; }
+  .report .badge svg { width: 62px; height: 62px; }
+  .report .rank { font-weight: 900; font-size: 34px; letter-spacing: .03em; color: #ffcf3f; -webkit-text-stroke: 2px #1d2a44; paint-order: stroke fill; text-shadow: 0 4px 0 #1d2a44; }
+  .report .line { font-weight: 700; font-size: 15px; margin-top: 4px; opacity: .92; }
+  .report .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+  .report .stats div { background: rgba(255,255,255,.08); border-radius: 14px; padding: 8px 4px 9px; }
+  .report .stats b { display: block; font-weight: 900; font-size: 30px; color: #fff8e8; line-height: 1.1; }
+  .report .stats small { font-size: 17px; opacity: .7; }
+  .report .stats span { display: block; font-weight: 900; font-size: 11px; letter-spacing: .14em; opacity: .8; }
+  .report .next { margin-top: 14px; font-weight: 900; font-size: 12px; letter-spacing: .1em; white-space: nowrap; opacity: 0; transition: opacity .4s; }
+  .report.canskip .next { opacity: .9; }
+  .report .next b { color: #1d2a44; background: #ffcf3f; border-radius: 999px; padding: 1px 10px 2px; }
+
+  #wipe { position: fixed; inset: 0; background: radial-gradient(circle at 50% 45%, #243556, #1d2a44 60%, #142036); opacity: 0; visibility: hidden; pointer-events: none; }
 </style>
 </head>
 <body>
 <div id="app"></div>
 <div class="hud">
-  <svg class="reticle" viewBox="-130 -130 260 260" fill="none" stroke="#fff8e8" stroke-linecap="round">
+  <svg class="reticle gunhud" viewBox="-130 -130 260 260" fill="none" stroke="#fff8e8" stroke-linecap="round">
     <circle r="92" stroke-width="2.5" opacity=".85" />
     <circle r="3.5" fill="#ffcf3f" stroke="none" />
     <path d="M-128 0H-52 M52 0H128 M0 -128V-52 M0 52V128" stroke-width="2.5" />
@@ -73,16 +157,35 @@
     <path d="M-36 0H-22 M22 0H36 M0 22V36" stroke-width="2" opacity=".8" />
     <path d="M-12 50H12 M-8 64H8 M-5 78H5" stroke-width="2" opacity=".7" />
   </svg>
-  <div class="tapewrap"><div id="tape"></div></div>
-  <div class="caret"></div>
-  <div class="brg" id="brg">000°</div>
-  <div class="tubes-label">SHELLS</div>
-  <div class="tubes"><div class="tube loaded"></div><div class="tube loaded"></div><div class="tube"></div></div>
+  <div class="tapewrap gunhud"><div id="tape"></div></div>
+  <div class="caret gunhud"></div>
+  <div class="brg gunhud" id="brg">000°</div>
+  <div class="tubes-label" id="tubes-label">SHELLS <b id="reserve"></b></div>
+  <div class="tubes" id="tubes"><div class="tube loaded"></div><div class="tube loaded"></div><div class="tube"></div></div>
   <div id="callout"></div>
-  <div class="gauge"><div id="elevbar"></div></div><div class="gauge-label">ELEV</div>
-  <div class="aim"><div class="pill">ELEV<b id="elev">0°</b></div><div class="pill">TARGET<b id="target">—</b></div></div>
+  <div class="gauge gunhud"><div id="elevbar"></div></div><div class="gauge-label gunhud">ELEV</div>
+  <div class="aim gunhud"><div class="pill">ELEV<b id="elev">0°</b></div><div class="pill">TARGET<b id="target">—</b></div></div>
+  <div class="timer navy fade" id="timer"><span>TIME</span><b id="clock">1:45</b></div>
+  <div class="fleetbox navy fade" id="fleetbox"></div>
+  <div class="title fade">
+    <div class="t-main">SINK THE FLEET!</div>
+    <div class="t-sub navy">PRESS <b>FIRE</b> TO START</div>
+    <div class="t-keys"><kbd>Space</kbd> / <kbd>click</kbd> / <kbd>Enter</kbd></div>
+  </div>
+  <div class="brief fade" id="brief" data-phase="0">
+    <div class="b-head" id="bhead">ENEMY FLEET SPOTTED!</div>
+    <div class="b-sub navy"><b>4</b> SHIPS · <b>12</b> SHELLS · <b>1:45</b> ON THE CLOCK</div>
+    <div class="roles">
+      <div class="role navy"><b>HELM</b><span>Turn &amp; raise the gun</span><kbd>A D W S · drag</kbd></div>
+      <div class="role navy"><b>LOADER</b><span>Load a shell</span><kbd>L</kbd></div>
+      <div class="role navy"><b>CAPTAIN</b><span>Fire!</span><kbd>Space · click</kbd></div>
+    </div>
+    <div class="b-count" id="bcount">3</div>
+  </div>
+  <div class="report fade" id="report"><div class="eyebrow">MISSION REPORT</div><div id="report-body"></div><div class="next">PRESS <b>FIRE</b> · NEXT CREW</div></div>
   <div class="chip"><b>STYLE TEST</b><br><kbd>A</kbd><kbd>D</kbd> traverse &nbsp;<kbd>W</kbd><kbd>S</kbd> elevate &nbsp;<kbd>drag</kbd> aim &nbsp;<kbd>Space</kbd>/<kbd>click</kbd> fire &nbsp;<kbd>L</kbd> load<br><kbd>G</kbd> aim guide &nbsp;<kbd>V</kbd> overhead &nbsp;<kbd>H</kbd> hide HUD &nbsp;<kbd>R</kbd> reset</div>
 </div>
+<div id="wipe"></div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/jsm/"}}</script>
 <script type="module" src="src/main.js"></script>
 </body>
