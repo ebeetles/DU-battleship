@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Booth Battleship — style test</title>
+<meta name="claude:search" content="A 3D style test for a Battleship-themed carnival booth game: a fleet of giant glossy plastic toy warships, including an aircraft carrier, cruising on realistic turquoise water, with the game board's grid printed under the sea and big white and red pegs marking misses and hits. You aim a twin toy deck gun from just above the waves, traverse and elevate it, load and fire shells in an arc; ships pop apart into plastic pieces and tiny sailors bob in life rings. An overhead view shows the whole board like a toy diorama.">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1a26; }
+  #app, #app canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #app canvas { cursor: grab; touch-action: none; }
+  #app canvas:active { cursor: grabbing; }
+  .hud { position: fixed; inset: 0; pointer-events: none; font-family: ui-rounded, "SF Pro Rounded", "Nunito", "Arial Rounded MT Bold", system-ui, sans-serif; color: #fff8e8; transition: opacity .3s; }
+  body.nohud .hud { opacity: 0; }
+
+  /* reticle */
+  .reticle { position: absolute; left: 50%; top: 50%; width: 260px; height: 260px; transform: translate(-50%, -50%); filter: drop-shadow(0 1px 1.5px rgba(0,20,40,.55)); }
+
+  /* bearing tape */
+  .tapewrap { position: absolute; top: 26px; left: 50%; width: 560px; height: 46px; transform: translateX(-50%); overflow: hidden;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); }
+  #tape { position: absolute; left: 280px; top: 0; height: 100%; will-change: transform; }
+  .tick { position: absolute; top: 0; width: 2px; height: 9px; background: rgba(255,248,232,.7); border-radius: 2px; transform: translateX(-1px); }
+  .tick.major { height: 16px; background: #fff8e8; }
+  .tick span { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); font-size: 14px; font-weight: 800; letter-spacing: .04em; text-shadow: 0 1px 2px rgba(0,20,40,.6); }
+  .brg { position: absolute; top: 74px; left: 50%; transform: translateX(-50%); background: #ffcf3f; color: #1d2a44; font-weight: 900; font-size: 15px; padding: 3px 10px 4px; border-radius: 999px; box-shadow: 0 2px 0 #c99a10, 0 4px 10px rgba(0,0,0,.25); }
+  .caret { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); width: 0; height: 0; border: 7px solid transparent; border-top: 9px solid #ffcf3f; }
+
+  /* torpedo tubes */
+  .tubes { position: absolute; right: 34px; bottom: 30px; display: flex; gap: 10px; align-items: flex-end; }
+  .tube { width: 58px; height: 22px; border-radius: 999px; background: rgba(15,30,48,.55); border: 3px solid rgba(255,248,232,.55); position: relative; }
+  .tube.loaded { background: #ffcf3f; border-color: #fff4c8; box-shadow: 0 0 18px rgba(255,207,63,.65); }
+  .tube.loaded::after { content: ""; position: absolute; right: -9px; top: 3px; width: 10px; height: 10px; border-radius: 0 50% 50% 0; background: #ffcf3f; }
+  .tubes-label { position: absolute; right: 34px; bottom: 62px; font-weight: 900; font-size: 13px; letter-spacing: .14em; opacity: .9; text-shadow: 0 1px 2px rgba(0,20,40,.6); }
+
+  .tube.clunk { animation: clunk .35s cubic-bezier(.3,1.8,.5,1); }
+  @keyframes clunk { 0% { transform: translateX(-14px) scale(.9); } 100% { transform: none; } }
+  .tube.empty-flash { border-color: #ff5a4a; background: rgba(255,90,74,.35); }
+  body.overview .reticle, body.overview .tapewrap, body.overview .caret, body.overview .brg { opacity: 0; }
+  .reticle, .tapewrap, .caret, .brg { transition: opacity .4s; }
+
+  #callout { position: absolute; left: 50%; top: 26%; transform: translate(-50%, -50%) scale(.6); opacity: 0; white-space: nowrap;
+    font-weight: 900; font-size: clamp(34px, 5.4vw, 88px); letter-spacing: .01em; color: #ffcf3f;
+    -webkit-text-stroke: 3px #1d2a44; paint-order: stroke fill; text-shadow: 0 6px 0 #1d2a44, 0 10px 24px rgba(0,0,0,.35); }
+  #callout.miss { color: #f4f1ea; font-size: clamp(26px, 3.6vw, 58px); }
+  #callout.sunk { color: #ff5a4a; }
+  #callout.show { animation: pop 1.9s cubic-bezier(.2,1.4,.4,1) forwards; }
+  @keyframes pop { 0% { opacity: 0; transform: translate(-50%,-50%) scale(.4) rotate(-6deg); } 12% { opacity: 1; transform: translate(-50%,-50%) scale(1.08) rotate(2deg); }
+    22% { transform: translate(-50%,-50%) scale(1) rotate(0); } 80% { opacity: 1; transform: translate(-50%,-50%) scale(1); } 100% { opacity: 0; transform: translate(-50%,-56%) scale(.96); } }
+
+  .aim { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; }
+  .aim .pill { background: rgba(12,28,44,.6); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border-radius: 999px; padding: 6px 16px 7px; font-weight: 900; font-size: 15px; letter-spacing: .06em; }
+  .aim .pill b { color: #ffcf3f; font-size: 22px; margin-left: 6px; }
+  .gauge { position: absolute; left: 34px; top: 50%; transform: translateY(-50%); width: 18px; height: 220px; border-radius: 999px; background: rgba(12,28,44,.55); border: 3px solid rgba(255,248,232,.55); overflow: hidden; }
+  #elevbar { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(#ffe08a, #ffcf3f); border-radius: 999px; }
+  .gauge-label { position: absolute; left: 24px; top: calc(50% + 124px); font-weight: 900; font-size: 13px; letter-spacing: .14em; text-shadow: 0 1px 2px rgba(0,20,40,.6); }
+  body.overview .aim, body.overview .gauge, body.overview .gauge-label { opacity: 0; }
+
+  .chip { position: absolute; left: 28px; top: 26px; background: rgba(12,28,44,.55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border-radius: 14px; padding: 10px 14px; font-size: 13px; line-height: 1.5; font-weight: 600; color: #e8f1f7; }
+  .chip b { color: #ffcf3f; font-weight: 900; letter-spacing: .06em; }
+  kbd { font: inherit; font-weight: 800; background: rgba(255,255,255,.14); border-radius: 5px; padding: 0 5px; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="hud">
+  <svg class="reticle" viewBox="-130 -130 260 260" fill="none" stroke="#fff8e8" stroke-linecap="round">
+    <circle r="92" stroke-width="2.5" opacity=".85" />
+    <circle r="3.5" fill="#ffcf3f" stroke="none" />
+    <path d="M-128 0H-52 M52 0H128 M0 -128V-52 M0 52V128" stroke-width="2.5" />
+    <path d="M-92 -8V8 M92 -8V8 M-8 -92H8 M-8 92H8" stroke-width="2.5" />
+    <path d="M-36 0H-22 M22 0H36 M0 22V36" stroke-width="2" opacity=".8" />
+    <path d="M-12 50H12 M-8 64H8 M-5 78H5" stroke-width="2" opacity=".7" />
+  </svg>
+  <div class="tapewrap"><div id="tape"></div></div>
+  <div class="caret"></div>
+  <div class="brg" id="brg">000°</div>
+  <div class="tubes-label">SHELLS</div>
+  <div class="tubes"><div class="tube loaded"></div><div class="tube loaded"></div><div class="tube"></div></div>
+  <div id="callout"></div>
+  <div class="gauge"><div id="elevbar"></div></div><div class="gauge-label">ELEV</div>
+  <div class="aim"><div class="pill">ELEV<b id="elev">0°</b></div><div class="pill">TARGET<b id="target">—</b></div></div>
+  <div class="chip"><b>STYLE TEST</b><br><kbd>A</kbd><kbd>D</kbd> traverse &nbsp;<kbd>W</kbd><kbd>S</kbd> elevate &nbsp;<kbd>drag</kbd> aim &nbsp;<kbd>Space</kbd>/<kbd>click</kbd> fire &nbsp;<kbd>L</kbd> load<br><kbd>G</kbd> aim guide &nbsp;<kbd>V</kbd> overhead &nbsp;<kbd>H</kbd> hide HUD &nbsp;<kbd>R</kbd> reset</div>
+</div>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/jsm/"}}</script>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

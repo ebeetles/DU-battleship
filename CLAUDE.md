@@ -1,0 +1,99 @@
+# Booth Battleship
+
+A Battleship-themed game for Delta Upsilon's booth at CMU Spring Carnival. It runs in Chrome on a laptop and is shown on one big projector. A crew of 1–3 visitors aims a twin deck gun at a toy fleet on a giant Battleship board. A round is about 2.5 minutes. Physical controls (wheel, elevation crank, shell breech, fire button) come later. Keyboard and mouse stand in for them now.
+
+Full game design: `docs/design.md`. Target look: `docs/reference/*.jpg`.
+
+**Visual quality is the top priority.** People in line judge the booth by how it looks. Any change that makes it look worse is a regression, even if it adds a feature.
+
+## Run it
+
+No build step. Plain ES modules with an import map; three.js r187 is vendored in `vendor/`.
+
+```
+python3 -m http.server 8000      # then open http://localhost:8000
+```
+
+Controls: A/D traverse · W/S elevate · drag to aim · Space or click fire · L load · G aim guide · V overhead view · H hide HUD · R reset.
+
+## Files
+
+| File | What it holds |
+| --- | --- |
+| `index.html` | Page, import map, all HUD markup and CSS |
+| `src/main.js` | Renderer, lighting, haze, fleet setup, ship motion, sinking/breakup, artillery (ballistics, hits, misses, aim preview), camera (gun view ↔ overhead), input, HUD, loop |
+| `src/ships.js` | Procedural toy models: hulls, turrets, battleship/cruiser/destroyer/carrier, pegs, sailors in life rings, shells, player gun. Plastic material helper |
+| `src/water.js` | Ocean shader: waves, reflections, the printed board under the water, foam around hulls and pegs, wakes, haze. Board canvas texture |
+| `src/waves.js` | The wave model, in JS **and** GLSL. Floating objects use the JS copy; the shader uses the GLSL copy. Change both or neither |
+| `src/sky.js` | One `skyColor()` function used by the sky dome, the environment map and water reflections, so the horizon always matches |
+| `src/fx.js` | Pooled instanced particles: spray, surface foam, smoke puffs, plastic chips, splash crowns |
+| `src/post.js` | Post chain: tilt-shift (only in overhead view), bloom, tone mapping, colour grade/vignette/grain |
+| `tools/shot.py` | Headless screenshot harness (see below) |
+
+The loop is split into `step(t, dt)` (simulation, no drawing) and `draw(t)`. Keep that split: still-frame testing depends on it.
+
+## Look at your work
+
+You cannot judge visual changes from code. Render frames and look at them before you say a visual change is done.
+
+```
+pip install playwright && python3 -m playwright install chromium
+python3 tools/shot.py hero=t=4 hit="t=3.6&aim=999&fire=1&nohud" top="t=6&view=top&nohud"
+```
+
+URL parameters (all optional, usable in the browser too):
+
+| Param | Effect |
+| --- | --- |
+| `still` | Step from 0 to `t` without drawing, draw one frame, set `window.__ready` |
+| `t` | Time in seconds |
+| `fire=1,2.5` | Fire at these times |
+| `aim=x,z` | Auto-aim the gun at a world point every step; `aim=999` tracks the battleship |
+| `prehit=N` | Pre-fill the battleship's first N peg holes (`prehit=3` + one hit sinks it) |
+| `view=top` | Start in the overhead view |
+| `nohud`, `noaim` | Hide HUD / aim guide |
+| `cx`, `cz`, `yaw`, `pitch`, `eye`, `elev` | Camera / gun pose |
+| `exp`, `fog` | Exposure, haze density |
+
+Rendering is software WebGL here, so it's slow (~3–6 s per frame) and frame rate means nothing. Check performance on the real booth laptop.
+
+## Art rules (keep these unless the design changes)
+
+- **The toys are plastic, the world is real.** Anything a kid could hold is glossy plastic: clearcoat, soft bevels, flat saturated colours, no grime. Light, water, sky and haze are physically motivated.
+- **Huge scale from the gun view:** camera just above the waves, ships tower, distant ships fade into haze (FogExp2; the water shader uses the same formula). No tilt-shift in the gun view: it makes things look small.
+- **Miniature reveal:** the overhead view turns on tilt-shift so the board reads as a toy diorama.
+- **Destruction is cartoon:** ships pop apart into floating plastic parts, sailors bob in striped life rings and wave. No fire, no gore, nobody hurt.
+- **Pegs:** white = miss, floats on a ring on its cell. Red = hit, drops into the ship's deck hole.
+- **HUD:** chunky rounded type, yellow `#ffcf3f` on navy, readable from 4 m.
+- **Original art only:** use the Battleship mechanic and theme, never Hasbro's logo, box art or ship designs.
+- **Projector:** projectors wash out darks. Don't rely on deep shadows or subtle dark detail.
+
+## Gotchas already paid for
+
+- `new THREE.Vector4()` defaults to `w = 1`. An "empty" uniform slot made from it produced a divide-by-zero stripe across the sea. Unused slots must be `(0,0,0,0)` and the shader must skip them.
+- After changing a DirectionalLight's shadow camera bounds, call `shadow.camera.updateProjectionMatrix()`.
+- A large `shadow.normalBias` (0.03) erased all shadows at this scale. Current values: bias −0.0002, normalBias 0.005.
+- `PCFSoftShadowMap` is removed in r187; use `PCFShadowMap`.
+- ShaderMaterials output linear colour; tone mapping and sRGB happen in `OutputPass`. Colours passed as `THREE.Color` uniforms are already linear.
+- Water shader uniform arrays are fixed-size: 6 ships (`uShips`, `uShipsB`), 16 pegs (`uPegs`). Raise both the JS arrays and the GLSL declarations together.
+- A first-person aim arc mostly hides behind itself (you look along it). The upright landing post is what actually communicates the aim.
+
+## Known art debt
+
+- Splash crowns are solid white lathe cups and read as plastic cups in a group (see `docs/reference/ref3_sink.jpg`). Replace with something more watery but still stylised.
+- Smoke puffs share the white water-particle material, so smoke looks like foam. Give smoke its own soft, slightly grey material.
+- Clouds are soft fbm blobs, so they look blurry next to the crisp toys. Chunkier, more defined toy-like clouds would fit better.
+- `main.js` is ~600 lines and owns too much. Split before it grows: `input.js`, `game.js` (round state), `artillery.js`, `fleet.js`.
+
+## Backlog (in order)
+
+1. **Input layer** (`src/input.js`): the game reads only these signals: `traverse` (−1..1 rate), `elevate` (−1..1 rate or absolute angle), `load`, `fire`, `start`. Keyboard/mouse map onto them now. Later a Web Serial adapter maps Arduino lines (`T:0.42`, `E:-0.1`, `L`, `F`) onto the same signals. No game code reads raw keys.
+2. **Round state machine:** attract → briefing (15 s) → play (1:45, ~12 shells) → debrief (overhead camera, every peg, rank) → attract. Target 2:30 per crew.
+3. **Fleet spawner:** random non-overlapping placements on grid rows/columns at round start; ships cruise slowly.
+4. **Hidden information + sonar:** Battleship is about not knowing where the ships are. Design is open. Options: haze/smoke screens that hide ships until a sonar ping briefly outlines them, or ships fully hidden with only ping silhouettes. Prototype one and render it.
+5. **Scoring and ranks** (always positive: Cadet → Admiral) and the debrief overlay.
+6. **Audio:** gun boom, whistle, splash, plastic clatter, crew "you sunk my…" lines, music that speeds up for the last 15 s. Everything must still read with sound off.
+7. **Hardware bridge:** Web Serial adapter + an Arduino sketch in `hardware/`.
+8. **Performance:** `?fps` overlay; hold 60 fps at 1080p on the booth laptop. Shadow map is 4096², the water mesh is 420×420; both are candidates to scale down.
+
+Open design questions live at the end of `docs/design.md`. Don't silently decide them; note what you assumed.
