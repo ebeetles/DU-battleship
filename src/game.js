@@ -5,10 +5,23 @@ import { mulberry32 } from './fleet.js';
 // Reads only the input contract (signals + load/fire/start events) and drives the HUD
 // through `view()`. All timing runs on simulation time, so still frames are exact.
 
-export const SHELLS_PER_ROUND = 12;
+// Balance knobs. The fleet has 14 holes (5+4+3+2), so 18 shells leave room to sink it all
+// with a few misses.
+export const SHELLS_PER_ROUND = 18;
 const RACKS = 3;
-// placeholder ranks by ships sunk (real scoring is backlog item 5)
-export const RANKS = ['Cadet', 'Lieutenant', 'Captain', 'Captain', 'Admiral'];
+
+// Score = hits + a bonus per ship sunk. Ranks are always positive: everyone is at least a
+// Cadet, and 3 hits without a single sink already earns Lieutenant.
+// Max score: 14 hits + 4 sinks × 2 = 22.
+export const SINK_BONUS = 2;
+export const RANKS = [
+  { name: 'Cadet', min: 0 },
+  { name: 'Lieutenant', min: 3 },  // 3 hits, or a destroyer (2 hits + 2)
+  { name: 'Captain', min: 8 },     // e.g. carrier sunk + 1 hit, or 8 hits
+  { name: 'Admiral', min: 16 },    // e.g. carrier + battleship + cruiser sunk (18), or 12 hits + 2 sinks
+];
+export const scoreOf = (hits, sunk) => hits + SINK_BONUS * sunk;
+export const rankOf = (score) => RANKS.reduce((r, x) => (score >= x.min ? x : r), RANKS[0]).name;
 
 // the style test's hand-placed damage: a couple of red pegs and a scatter of misses
 export function dressDemo(fleet, prehit) {
@@ -178,10 +191,39 @@ export function makeGame(world, fleet, artillery, hud) {
       needLoad: (g.state === 'play' || g.state === 'briefing') && !g.racks.includes(true) && g.reserve > 0,
       ships: fleet.ships.map((s) => ({ name: s.name, holes: s.holes.length, filled: s.filled.filter(Boolean).length, sunk: s.state !== 'afloat' })),
       shots: g.shots, hits: g.hits, sunk: g.sunk, total, endReason: g.endReason,
-      rank: RANKS[Math.min(g.sunk, RANKS.length - 1)],
+      score: scoreOf(g.hits, g.sunk), rank: rankOf(scoreOf(g.hits, g.sunk)),
+      perRound: SHELLS_PER_ROUND, playLen: DUR.play,
       canSkip: g.state === 'debrief' && g.t > DUR.skip,
       wipe: wipeAmount(),
     };
+  }
+
+  // Test hook (state=debrief&hits=N[&shots=M]): the end of a round with N hits, to preview each
+  // rank screen. Holes fill biggest ship first; a full ship breaks up and counts as sunk.
+  // Misses (shots − hits, shots defaulting to every shell) drop white pegs on open water.
+  function fakeResult(hits) {
+    let left = Math.max(0, Math.min(hits, fleet.ships.reduce((n, s) => n + s.holes.length, 0)));
+    g.hits = left; g.sunk = 0;
+    g.shots = Math.max(g.hits, num('shots', SHELLS_PER_ROUND));
+    const onSunk = fleet.hooks.onSunk; fleet.hooks.onSunk = null; // no callouts
+    for (const s of fleet.ships) {
+      const k = Math.min(left, s.holes.length); left -= k;
+      for (let h = 0; h < k; h++) fleet.placeRedPeg(s, h, false);
+      if (k === s.holes.length) { fleet.breakup(s); g.sunk++; }
+    }
+    fleet.hooks.onSunk = onSunk;
+    const nearShip = (x, z) => fleet.ships.some((s) => {
+      const dx = x - s.x, dz = z - s.z, c = Math.cos(s.yaw), sn = Math.sin(s.yaw);
+      return Math.abs(dx * c - dz * sn) < s.len + 1.5 && Math.abs(dx * sn + dz * c) < s.beam + 1.5;
+    });
+    const used = new Set();
+    for (let m = g.shots - g.hits, tries = 0; m > 0 && tries < 500; tries++) {
+      const i = Math.floor(Math.random() * 10), j = Math.floor(Math.random() * 10);
+      const [x, z] = [(i + 0.5) * 3 - 15, (j + 0.5) * 3 - 15];
+      if (used.has(i + ',' + j) || nearShip(x, z)) continue;
+      used.add(i + ',' + j); fleet.spawnMissPeg(i, j); m--;
+    }
+    g.reserve = 0; hud.renderTubes(g.racks);
   }
 
   // ---------- starting state (state= URL param) ----------
@@ -190,7 +232,7 @@ export function makeGame(world, fleet, artillery, hud) {
     if (s === 'sandbox') { g.racks.fill(true); g.reserve = Infinity; setState('sandbox'); }
     else if (s === 'briefing' || s === 'play' || s === 'debrief') {
       freshRound(); setState(s);
-      if (s === 'debrief') { world.ovTarget = 1; world.ov = 1; }
+      if (s === 'debrief') { world.ovTarget = 1; world.ov = 1; if (params.has('hits')) fakeResult(num('hits', 0)); }
     }
     hud.renderTubes(g.racks);
   }

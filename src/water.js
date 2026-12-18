@@ -88,7 +88,7 @@ export function makeWater(skyU) {
     uBoardWorld: { value: TEX_WORLD },
     uShips: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 0, 0)) }, // x,z,yaw,halfLen
     uShipsB: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 0, 0)) }, // halfBeam, wake strength
-    uPegs: { value: Array.from({ length: 16 }, () => new THREE.Vector3(0, 0, 0)) }, // x,z,r
+    uPegs: { value: Array.from({ length: 24 }, () => new THREE.Vector3(0, 0, 0)) }, // x,z,r
     uFog: { value: new THREE.Color('#cfdde8') },
     uFogDensity: { value: 0.011 },
   };
@@ -115,7 +115,7 @@ export function makeWater(skyU) {
       uniform vec3 uDeep, uShallow, uBoardTint;
       uniform sampler2D uBoard; uniform float uBoardWorld;
       uniform vec4 uShips[6]; uniform vec4 uShipsB[6];
-      uniform vec3 uPegs[16];
+      uniform vec3 uPegs[24];
       uniform vec3 uFog; uniform float uFogDensity;
       varying vec3 vWorld; varying vec3 vN; varying float vH;
 
@@ -195,7 +195,7 @@ export function makeWater(skyU) {
           float bw = smoothstep(s.w*0.4, s.w*1.05, l.x) * smoothstep(1.9, 1.05, f);
           foam += wake * bw * smoothstep(0.3, 0.7, n);
         }
-        for(int i=0;i<16;i++){
+        for(int i=0;i<24;i++){
           if(uPegs[i].z <= 0.0) continue;
           float d = length(vWorld.xz - uPegs[i].xy) / uPegs[i].z;
           occl *= mix(0.7, 1.0, smoothstep(0.8, 1.4, d));

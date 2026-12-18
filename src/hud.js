@@ -13,9 +13,9 @@ function insignia(rank) {
 }
 const RANK_LINE = {
   Cadet: 'Good effort, sailor! Every admiral starts somewhere.',
-  Lieutenant: 'Nice shooting! One ship down.',
+  Lieutenant: 'Nice shooting, Lieutenant!',
   Captain: 'Sharp gunnery, Captain!',
-  Admiral: 'The whole fleet! Outstanding!',
+  Admiral: 'Outstanding work, Admiral!',
 };
 
 export function makeHud(world) {
@@ -81,6 +81,9 @@ export function makeHud(world) {
       Array.from({ length: s.holes }, (_, k) => `<i class="${k < s.filled ? 'hit' : ''}"></i>`).join('') +
       (s.sunk ? '<em>SUNK</em>' : '') + '</div>').join(''));
 
+    // briefing facts come from the rules, not the markup
+    put('bsub', $('bsub'), `<b>${v.total}</b> SHIPS · <b>${v.perRound}</b> SHELLS · <b>${Math.floor(v.playLen / 60)}:${String(Math.round(v.playLen % 60)).padStart(2, '0')}</b> ON THE CLOCK`);
+
     // briefing: headline → the three crew jobs light up in turn → 3, 2, 1
     if (v.state === 'briefing') {
       const f = v.t / v.brief;
@@ -97,6 +100,7 @@ export function makeHud(world) {
       put('report', $('report-body'),
         `<div class="badge">${insignia(v.rank)}</div><div class="rank">${v.rank.toUpperCase()}</div>` +
         `<div class="line">${RANK_LINE[v.rank]}</div>` +
+        `<div class="pts"><b>${v.score}</b> POINTS</div>` +
         `<div class="stats"><div><b>${v.sunk}<small>/${v.total}</small></b><span>SHIPS SUNK</span></div>` +
         `<div><b>${v.hits}</b><span>HITS</span></div>` +
         `<div><b>${v.shots}</b><span>SHELLS FIRED</span></div>` +

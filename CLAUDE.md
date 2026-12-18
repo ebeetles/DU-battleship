@@ -16,7 +16,7 @@ python3 -m http.server 8000      # then open http://localhost:8000
 
 Controls: Enter (or fire) start · A/D traverse · W/S elevate · drag to aim · Space or click fire · L load · G aim guide · V overhead view · H hide HUD · R reset.
 
-The page boots into attract mode. A round: attract → briefing (15 s) → play (1:45, 12 shells, racks start empty) → over (2.5 s callout; 4 s if the whole fleet sank) → debrief (25 s, overhead view, mission report; fire skips it after 5 s) → attract. A navy wipe covers each board reset. `?state=sandbox` is the old free-play style test (full racks, endless shells, help chip).
+The page boots into attract mode. A round: attract → briefing (15 s) → play (1:45, `SHELLS_PER_ROUND` = 18 shells in `game.js`, racks start empty) → over (2.5 s callout; 4 s if the whole fleet sank) → debrief (25 s, overhead view, mission report; fire skips it after 5 s) → attract. A navy wipe covers each board reset. `?state=sandbox` is the old free-play style test (full racks, endless shells, help chip).
 
 ## Files
 
@@ -61,6 +61,7 @@ URL parameters (all optional, usable in the browser too):
 | `aim=x,z` | Auto-aim the gun at a world point every step; `aim=999` or `aim=battleship\|carrier\|cruiser\|destroyer` tracks a ship |
 | `prehit=N` | Pre-fill the battleship's first N peg holes (`prehit=3` + one hit sinks it) |
 | `seed=N` | Repeatable fleet layouts (round k uses seed N+k); otherwise random every round |
+| `hits=N`, `shots=M` | With `state=debrief`: jump to the end of a round with N hits (holes fill biggest ship first, full ships break up) and M shells fired (default 18; misses drop white pegs). Render at `t≈11` so the breakups have settled. Ranks: `hits=0` Cadet, `3` Lieutenant, `6` Captain, `12` Admiral |
 | `presunk=N` | In a round, N ships other than the battleship start already sunk (to reach "fleet sunk") |
 | `view=top` | Start in the overhead view |
 | `nohud`, `noaim` | Hide HUD / aim guide |
@@ -91,7 +92,7 @@ Rendering is software WebGL here, so it's slow (~3–6 s per frame) and frame ra
 - A large `shadow.normalBias` (0.03) erased all shadows at this scale. Current values: bias −0.0002, normalBias 0.005.
 - `PCFSoftShadowMap` is removed in r187; use `PCFShadowMap`.
 - ShaderMaterials output linear colour; tone mapping and sRGB happen in `OutputPass`. Colours passed as `THREE.Color` uniforms are already linear.
-- Water shader uniform arrays are fixed-size: 6 ships (`uShips`, `uShipsB`), 16 pegs (`uPegs`). Raise both the JS arrays and the GLSL declarations together.
+- Water shader uniform arrays are fixed-size: 6 ships (`uShips`, `uShipsB`), 24 pegs (`uPegs`; a round can leave 18 misses). Raise both the JS arrays and the GLSL declarations together.
 - A first-person aim arc mostly hides behind itself (you look along it). The upright landing post is what actually communicates the aim.
 
 ## Known art debt
@@ -106,7 +107,7 @@ Rendering is software WebGL here, so it's slow (~3–6 s per frame) and frame ra
 2. ~~**Round state machine**~~ done. Still open: smoke on damaged ships in the last 15 s (needs the smoke material, see art debt); briefing lights on the physical stations.
 3. ~~**Fleet spawner**~~ done. Ships spawn only in rows A–H (rows I–J sit right in front of the gun).
 4. **Hidden information + sonar:** Battleship is about not knowing where the ships are. Design is open. Options: haze/smoke screens that hide ships until a sonar ping briefly outlines them, or ships fully hidden with only ping silhouettes. Prototype one and render it.
-5. **Scoring and ranks** (always positive: Cadet → Admiral) and the debrief overlay.
+5. **Scoring and ranks:** first pass done in `game.js`: score = hits + 2 per sink; Cadet 0, Lieutenant 3, Captain 8, Admiral 16 (max 22). Tune in playtests. Still open: time bonus, leaderboard.
 6. **Audio:** gun boom, whistle, splash, plastic clatter, crew "you sunk my…" lines, music that speeds up for the last 15 s. Everything must still read with sound off.
 7. **Hardware bridge:** Web Serial adapter + an Arduino sketch in `hardware/`.
 8. **Performance:** `?fps` overlay; hold 60 fps at 1080p on the booth laptop. Shadow map is 4096², the water mesh is 420×420; both are candidates to scale down.

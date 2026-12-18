@@ -134,6 +134,8 @@
   .report .badge svg { width: 62px; height: 62px; }
   .report .rank { font-weight: 900; font-size: 34px; letter-spacing: .03em; color: #ffcf3f; -webkit-text-stroke: 2px #1d2a44; paint-order: stroke fill; text-shadow: 0 4px 0 #1d2a44; }
   .report .line { font-weight: 700; font-size: 15px; margin-top: 4px; opacity: .92; }
+  .report .pts { display: inline-block; margin-top: 10px; font-weight: 900; font-size: 13px; letter-spacing: .14em; background: rgba(255,255,255,.1); border-radius: 999px; padding: 4px 14px 5px; }
+  .report .pts b { color: #ffcf3f; font-size: 18px; letter-spacing: .02em; margin-right: 2px; }
   .report .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
   .report .stats div { background: rgba(255,255,255,.08); border-radius: 14px; padding: 8px 4px 9px; }
   .report .stats b { display: block; font-weight: 900; font-size: 30px; color: #fff8e8; line-height: 1.1; }
@@ -174,7 +176,7 @@
   </div>
   <div class="brief fade" id="brief" data-phase="0">
     <div class="b-head" id="bhead">ENEMY FLEET SPOTTED!</div>
-    <div class="b-sub navy"><b>4</b> SHIPS · <b>12</b> SHELLS · <b>1:45</b> ON THE CLOCK</div>
+    <div class="b-sub navy" id="bsub"></div>
     <div class="roles">
       <div class="role navy"><b>HELM</b><span>Turn &amp; raise the gun</span><kbd>A D W S · drag</kbd></div>
       <div class="role navy"><b>LOADER</b><span>Load a shell</span><kbd>L</kbd></div>

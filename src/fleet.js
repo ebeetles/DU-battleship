@@ -357,7 +357,7 @@ export function makeFleet(world) {
   const busy = () => anims.length > 0;
 
   return {
-    ships, missPegs, hooks, byName, clear, busy, scuttle,
+    ships, missPegs, hooks, byName, clear, busy, scuttle, breakup,
     spawnDemo, spawnRandom, placeRedPeg, pegHit, spawnMissPeg, pegMiss,
     updateShips, updateAnims, updatePieces, pushWaterUniforms,
   };
