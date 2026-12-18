@@ -2,7 +2,7 @@
 
 A Battleship-themed game for Delta Upsilon's booth at CMU Spring Carnival. It runs in Chrome on a laptop and is shown on one big projector. A crew of 1–3 visitors aims a twin deck gun at a toy fleet on a giant Battleship board. A round is about 2.5 minutes. Physical controls (wheel, elevation crank, shell breech, fire button) come later. Keyboard and mouse stand in for them now.
 
-Full game design: `docs/design.md`. Target look: `docs/reference/*.jpg`.
+Full game design: `docs/design.md`. Target look: `docs/reference/*.jpg`. (`ref5_overhead.jpg` was re-shot on 2026-12-17 with the reframed overhead camera: the whole board, rows A–J and all labels, panned slightly left to leave room for the mission report. The old reference cropped rows I–J.)
 
 **Visual quality is the top priority.** People in line judge the booth by how it looks. Any change that makes it look worse is a regression, even if it adds a feature.
 
@@ -77,7 +77,7 @@ Rendering is software WebGL here, so it's slow (~3–6 s per frame) and frame ra
 
 - **The toys are plastic, the world is real.** Anything a kid could hold is glossy plastic: clearcoat, soft bevels, flat saturated colours, no grime. Light, water, sky and haze are physically motivated.
 - **Huge scale from the gun view:** camera just above the waves, ships tower, distant ships fade into haze (FogExp2; the water shader uses the same formula). No tilt-shift in the gun view: it makes things look small.
-- **Miniature reveal:** the overhead view turns on tilt-shift so the board reads as a toy diorama.
+- **Miniature reveal:** the overhead view turns on tilt-shift so the board reads as a toy diorama. It frames the whole board including row J and the labels; the focus band (0.28) is wide enough that rows A and J stay readable while the sea around the board blurs.
 - **Destruction is cartoon:** ships pop apart into floating plastic parts, sailors bob in striped life rings and wave. No fire, no gore, nobody hurt.
 - **Pegs:** white = miss, floats on a ring on its cell. Red = hit, drops into the ship's deck hole.
 - **HUD:** chunky rounded type, yellow `#ffcf3f` on navy, readable from 4 m.
@@ -104,7 +104,7 @@ Rendering is software WebGL here, so it's slow (~3–6 s per frame) and frame ra
 
 1. ~~**Input layer**~~ done (`src/input.js`). Remaining: a Web Serial adapter that maps Arduino lines (`T:0.42`, `E:-0.1`, `L`, `F`) onto `input.set()`/`input.push()` (see item 7).
 2. ~~**Round state machine**~~ done. Still open: smoke on damaged ships in the last 15 s (needs the smoke material, see art debt); briefing lights on the physical stations.
-3. ~~**Fleet spawner**~~ done. Ships spawn only in rows A–H (rows I–J sit right in front of the gun). Open tuning: the overhead/debrief camera cuts row J off at the bottom edge.
+3. ~~**Fleet spawner**~~ done. Ships spawn only in rows A–H (rows I–J sit right in front of the gun).
 4. **Hidden information + sonar:** Battleship is about not knowing where the ships are. Design is open. Options: haze/smoke screens that hide ships until a sonar ping briefly outlines them, or ships fully hidden with only ping silhouettes. Prototype one and render it.
 5. **Scoring and ranks** (always positive: Cadet → Admiral) and the debrief overlay.
 6. **Audio:** gun boom, whistle, splash, plastic clatter, crew "you sunk my…" lines, music that speeds up for the last 15 s. Everything must still read with sound off.

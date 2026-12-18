@@ -83,8 +83,12 @@ function handleOps() {
 }
 
 const qPeri = new THREE.Quaternion(), qTop = new THREE.Quaternion();
-const pPeri = new THREE.Vector3(), pTop = new THREE.Vector3(0, 46, 21);
-qTop.setFromRotationMatrix(new THREE.Matrix4().lookAt(pTop, new THREE.Vector3(0, 0, -1.5), new THREE.Vector3(0, 1, 0)));
+// Overhead (debrief) framing: the whole board, rows A–J and the labels on all four sides,
+// at the old look-down angle (~64°). Panned 3 units right so the board sits a little left of
+// centre and the mission report card on the right never covers the right-hand row letters.
+// (Solved so the label corners at ±17.6 land inside the frame at fov 36, 16:9.)
+const pPeri = new THREE.Vector3(), pTop = new THREE.Vector3(3, 52.1, 26.48);
+qTop.setFromRotationMatrix(new THREE.Matrix4().lookAt(pTop, new THREE.Vector3(3, 0, 1), new THREE.Vector3(0, 1, 0)));
 const eul = new THREE.Euler(0, 0, 0, 'YXZ');
 function updateCamera(t, dt) {
   world.ov += (world.ovTarget - world.ov) * (STILL ? 1 : 1 - Math.exp(-dt * 1.6));
@@ -104,7 +108,7 @@ function updateCamera(t, dt) {
   if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
   scene.fog.density = THREE.MathUtils.lerp(FOG_D, 0.004, e);
   water.uniforms.uFogDensity.value = scene.fog.density;
-  post.setTiltAmount(e * 1.0, 0.2);
+  post.setTiltAmount(e * 1.0, 0.28); // band wide enough to keep rows A and J readable
   post.setFocus(0.5);
   document.body.classList.toggle('overview', ov > 0.5);
 }
